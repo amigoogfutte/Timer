@@ -171,7 +171,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <path d="M256 60 A196 196 0 0 1 452 256" fill="none" stroke="#F2A65A" stroke-width="22" stroke-linecap="round"/>
       <text x="256" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="170" fill="#fff">JCF</text>
     </svg>
-    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.4.1</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
+    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.4.2</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
   </div>
   <button type="button" id="syncBar" class="hidden"></button>
   <div id="soegBoks"><input type="search" id="soeg" placeholder="Søg på alt – sager, adresser, materialer, noter …" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Søg"><button type="button" id="soegRyd" class="hidden" aria-label="Ryd søgning">×</button><div id="soegRes" class="hidden" role="listbox"></div></div>
@@ -399,7 +399,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     </div>
     <div class="card sek sek-del lukket" id="indstMp">
       <h2>Mobilplan-knap</h2>
-      <p class="muted" style="margin:0;font-size:13px">Én knap, du trykker på inde på en sag i Mobilplan. Den åbner JCF Timer og opretter sagen med sagsnummer, adresse og beskrivelse – findes sagen allerede (også som afsluttet), sker der ingenting.</p>
+      <p class="muted" style="margin:0;font-size:13px">Én knap, du trykker på i Mobilplan. Den læser alle dine sager i Mobilplan og opretter dem, du ikke har i JCF Timer, med rigtigt sagsnummer, adresse og beskrivelse – findes sagen allerede (også som afsluttet), sker der ingenting.</p>
       <div style="font-size:14px"><b>iPhone (Genveje):</b> Ny genvej "Send til JCF Timer" → handlingen <b>Kør JavaScript på webside</b> med koden herunder → handlingen <b>Åbn URL'er</b> → ⓘ → slå <b>Vis i delingsark</b> til. I Safari på sagen: Del → Send til JCF Timer.</div>
       <button type="button" class="btn accent" id="mpKopiGenvej">Kopiér kode til Genveje</button>
       <div style="font-size:14px"><b>PC (Chrome/Edge):</b> Lav et bogmærke, kald det "Send til JCF Timer", og indsæt koden som adresse. Klik på det, når du står på sagen.</div>
@@ -928,7 +928,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     // Mobilplan-knappen: kode med denne apps adresse indbygget
     const U=JSON.stringify(url);
     // Mobilplan viser programmet inde i en ramme (iframe) – teksten derinde skal med
-    const LAES="var d=document;function T(x){var t='';try{t=x.body.innerText||'';[].forEach.call(x.querySelectorAll('iframe,frame'),function(f){try{t+='\\n'+T(f.contentDocument);}catch(e){}});}catch(e){}return t;}var t=T(d).replace(/\\n{3,}/g,'\\n\\n').trim();var s=('Side: '+d.title+'\\n----------\\n'+t).slice(0,20000);var u="+U+"+'#mp='+encodeURIComponent(s);";
+    const LAES="var d=document,P=null,u;try{P=JSON.parse(localStorage.getItem('projects'));}catch(e){}if(!P){try{P=JSON.parse(d.querySelector('iframe').contentWindow.localStorage.getItem('projects'));}catch(e){}}var A=P&&(P.data||P);if(A&&A.length){var L=[].map.call(A,function(p){return{s:p.custom_bc_sagsnummer||'',u:p.custom_bc_undersag||'',t:p.title||'',a:p.place||'',c:String(p.content||'').slice(0,1500),k:p.customer_name||'',r:p.custom_rekvisitionsnummer||'',f:p.custom_din_reference||''};});u="+U+"+'#mpj='+encodeURIComponent(JSON.stringify(L));}else{function T(x){var t='';try{t=x.body.innerText||'';[].forEach.call(x.querySelectorAll('iframe,frame'),function(f){try{t+='\\n'+T(f.contentDocument);}catch(e){}});}catch(e){}return t;}var t=T(d).replace(/\\n{3,}/g,'\\n\\n').trim();u="+U+"+'#mp='+encodeURIComponent(('Side: '+d.title+'\\n----------\\n'+t).slice(0,20000));}";
     const genvej=LAES+"completion(u);";
     const bogm="javascript:"+encodeURIComponent("(function(){"+LAES+"var w=window.open(u,'jcftimer');if(!w)location.href=u;})();");
     async function kopierKode(kode, hvad){
@@ -1487,6 +1487,20 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     }
     return ud;
   }
+  // Mobilplans egne gemte sager (fra mapperne): rigtigt sagsnummer, beskrivelse, kunde, rekv.nr.
+  function fraMobilplanData(json){
+    let A=[]; try{ A=JSON.parse(json)||[]; }catch(e){ return []; }
+    const ren=html=>{ const t=document.createElement("textarea"); t.innerHTML=String(html||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(p|div|li)>/gi,"\n").replace(/<[^>]+>/g,""); return t.value.split("\n").map(l=>l.replace(/\s+/g," ").trim()).join("\n").replace(/\n{3,}/g,"\n\n").trim(); };
+    const godt=n=>{ n=String(n||"").trim(); return /^\d{5,}$/.test(n) && n.replace(/^0+/,"").length>=5 ? n : ""; };
+    const ud=[], set=new Set();
+    for(const p of A){
+      const nr=godt(p.s)||godt(p.u); if(!nr || set.has(nr) || !p.a) continue; set.add(nr);
+      const titel=String(p.t||"").replace(/\s+/g," ").trim(), b=titel.match(/^([A-ZÆØÅ]{2,4})\s+-\s+(.+)$/);
+      const ekstra=[p.r?"Rekv.nr. "+String(p.r).trim():"", p.f?"Ref. "+String(p.f).trim():"", p.k?"Kunde: "+String(p.k).trim():""].filter(Boolean).join(" · ");
+      ud.push({nr, adresse:String(p.a).replace(/\s+/g," ").trim(), overskrift:b? b[2] : titel, bf:b? b[1] : "", besk:[ren(p.c), ekstra].filter(Boolean).join("\n\n")});
+    }
+    return ud;
+  }
   function visBesked(dele, afsluttede){
     const s=$("status"), ok=el("button",{type:"button",class:"btn small"},"OK");
     ok.addEventListener("click",()=>status(""));
@@ -1503,7 +1517,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       const findes=sager().filter(s=>norm(s.nr)===r.nr).sort((a,b)=>(a.arkiveret?1:0)-(b.arkiveret?1:0))[0];
       if(findes){ (findes.arkiveret? afsl : aktive).push(findes); continue; }
       const id=newId("sag");
-      if(await save(id,{kind:"sag", nr:r.nr, overskrift:r.overskrift, adresse:r.adresse, besk:"", bf:r.bf, aftale:null, arkiveret:false, oprettet:Date.now(), fraMobilplan:true})) nye.push(r);
+      if(await save(id,{kind:"sag", nr:r.nr, overskrift:r.overskrift, adresse:r.adresse, besk:r.besk||"", bf:r.bf, aftale:null, arkiveret:false, oprettet:Date.now(), fraMobilplan:true})) nye.push(r);
     }
     showView(); renderAll();
     const linje=(x)=>el("div",{style:"font-size:14px"},"• "+x.nr+" – "+x.adresse);
@@ -1544,6 +1558,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       }
       status(""); try{ localStorage.removeItem("tm_mp_pending"); }catch(e){}
     }
+    if(tekst.startsWith("MPJ:")) return importerListe(fraMobilplanData(tekst.slice(4)));
     const liste=laesMobilplanListe(tekst); if(liste.length>=2) return importerListe(liste);
     const r=laesMobilplan(tekst);
     const findes=r.nr && sager().filter(s=>String(s.nr||"").replace(/\s+/g,"")===r.nr).sort((a,b)=>(a.arkiveret?1:0)-(b.arkiveret?1:0))[0];
@@ -1574,8 +1589,8 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       pendingSel=id; history.replaceState(null,"",location.pathname+"#idag"); showView(); renderAll(); }
   }
   function tjekMpHash(){
-    const h=location.hash||""; if(!h.startsWith("#mp=")) return;
-    let tekst=""; try{ tekst=decodeURIComponent(h.slice(4)); }catch(e){ tekst=""; }
+    const h=location.hash||""; const json=h.startsWith("#mpj="); if(!json && !h.startsWith("#mp=")) return;
+    let tekst=""; try{ tekst=(json?"MPJ:":"")+decodeURIComponent(h.slice(json?5:4)); }catch(e){ tekst=""; }
     history.replaceState(null,"",location.pathname+"#idag");
     if(tekst.trim()) setTimeout(()=>importerFraMobilplan(tekst),0);
   }
@@ -1674,7 +1689,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
   // ---------- start ----------
   $("dato").value=today(); $("hjemDato").value=today();
   tjekMpHash(); showView(); renderAll(); drawSync();
-  if(!(location.hash||"").startsWith("#mp=")){ let p=null; try{ p=localStorage.getItem("tm_mp_pending"); }catch(e){} if(p) setTimeout(()=>importerFraMobilplan(p),0); }
+  if(!/^#mpj?=/.test(location.hash||"")){ let p=null; try{ p=localStorage.getItem("tm_mp_pending"); }catch(e){} if(p) setTimeout(()=>importerFraMobilplan(p),0); }
   handleLoginReturn().then(startSync);
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && HA){ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{}); }
