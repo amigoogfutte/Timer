@@ -171,7 +171,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <path d="M256 60 A196 196 0 0 1 452 256" fill="none" stroke="#F2A65A" stroke-width="22" stroke-linecap="round"/>
       <text x="256" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="170" fill="#fff">JCF</text>
     </svg>
-    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.3.4</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
+    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.3.6</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
   </div>
   <button type="button" id="syncBar" class="hidden"></button>
   <div id="soegBoks"><input type="search" id="soeg" placeholder="Søg på alt – sager, adresser, materialer, noter …" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Søg"><button type="button" id="soegRyd" class="hidden" aria-label="Ryd søgning">×</button><div id="soegRes" class="hidden" role="listbox"></div></div>
@@ -268,6 +268,16 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     </div>
     <form class="card sek sek-ny" id="sagForm">
       <h2 id="sagFormTitel">Ny sag</h2>
+      <details id="mpImport" class="formboks" style="--tbg:#FBF5E8;--tline:#EEDDB0">
+        <summary style="color:#6E520C">📋 Indsæt fra Mobilplan</summary>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <p class="muted" style="margin:0;font-size:13px">Kopiér sagen i Mobilplan med "Kopiér side" og sæt teksten ind her. Felterne herunder bliver udfyldt – tjek dem, før du trykker Tilføj sag.</p>
+          <button type="button" class="btn accent" id="mpPaste">Indsæt fra udklipsholder</button>
+          <textarea id="mpTekst" rows="3" placeholder="… eller sæt teksten ind her"></textarea>
+          <button type="button" class="btn" id="mpUdfyld">Udfyld sagen</button>
+          <div id="mpRes" class="hidden" style="font-size:14px;white-space:pre-wrap"></div>
+        </div>
+      </details>
       <label class="f">Sagsnummer<input type="text" id="sagNr" inputmode="numeric" placeholder="Fx 15256" autocomplete="off" required></label>
       <label class="f">Overskrift<input type="text" id="sagOverskrift" placeholder="Fx Udskiftning af vinduer" autocomplete="off"></label>
       <label class="f">Adresse<input type="text" id="sagAdr" placeholder="Fx Munkemaen 100 A" autocomplete="off" required></label>
@@ -386,6 +396,15 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <div class="row"><a class="btn delknap" id="delSms" href="#">💬 SMS</a><a class="btn delknap" id="delMail" href="#">✉️ Mail</a></div>
       <div class="row"><button type="button" class="btn" id="delAndet">Del på anden måde…</button><button type="button" class="btn" id="delKopi">Kopiér link</button></div>
       <div class="muted" id="delUrl" style="font-size:12px;word-break:break-all"></div>
+    </div>
+    <div class="card sek sek-del lukket" id="indstMp">
+      <h2>Mobilplan-knap</h2>
+      <p class="muted" style="margin:0;font-size:13px">Én knap, du trykker på inde på en sag i Mobilplan. Den åbner JCF Timer og opretter sagen med sagsnummer, adresse og beskrivelse – findes sagen allerede, bliver den bare valgt.</p>
+      <div style="font-size:14px"><b>iPhone (Genveje):</b> Ny genvej "Send til JCF Timer" → handlingen <b>Kør JavaScript på webside</b> med koden herunder → handlingen <b>Åbn URL'er</b> → ⓘ → slå <b>Vis i delingsark</b> til. I Safari på sagen: Del → Send til JCF Timer.</div>
+      <button type="button" class="btn accent" id="mpKopiGenvej">Kopiér kode til Genveje</button>
+      <div style="font-size:14px"><b>PC (Chrome/Edge):</b> Lav et bogmærke, kald det "Send til JCF Timer", og indsæt koden som adresse. Klik på det, når du står på sagen.</div>
+      <button type="button" class="btn" id="mpKopiBm">Kopiér bogmærke-kode</button>
+      <textarea id="mpKode" class="hidden" rows="3" readonly style="font-size:12px"></textarea>
     </div>
   </div>
 </div>
@@ -906,6 +925,17 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     $("delMail").href="mailto:?subject="+encodeURIComponent(emne)+"&body="+encodeURIComponent(tekst);
     if(!navigator.share) $("delAndet").classList.add("hidden");
     $("delAndet").addEventListener("click",()=>{ navigator.share({title:emne,text:tekst}).catch(()=>{}); });
+    // Mobilplan-knappen: kode med denne apps adresse indbygget
+    const U=JSON.stringify(url);
+    const LAES="var d=document,t=(d.body.innerText||'').replace(/\\n{3,}/g,'\\n\\n').trim();var s=('Side: '+d.title+'\\n----------\\n'+t).slice(0,20000);var u="+U+"+'#mp='+encodeURIComponent(s);";
+    const genvej=LAES+"completion(u);";
+    const bogm="javascript:"+encodeURIComponent("(function(){"+LAES+"var w=window.open(u,'jcftimer');if(!w)location.href=u;})();");
+    async function kopierKode(kode, hvad){
+      try{ await navigator.clipboard.writeText(kode); toast(hvad+" kopieret"); $("mpKode").classList.add("hidden"); }
+      catch(e){ const t=$("mpKode"); t.value=kode; t.classList.remove("hidden"); t.focus(); t.select(); toast("Markeret – tryk Kopiér"); }
+    }
+    $("mpKopiGenvej").addEventListener("click",()=>kopierKode(genvej,"Koden til Genveje"));
+    $("mpKopiBm").addEventListener("click",()=>kopierKode(bogm,"Bogmærke-koden"));
     $("delKopi").addEventListener("click",async()=>{
       try{ await navigator.clipboard.writeText(url); toast("Link kopieret"); }
       catch(e){ const r=document.createRange(); r.selectNodeContents($("delUrl")); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); toast("Markeret – tryk Kopiér"); }
@@ -1391,6 +1421,92 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     visSagKnap();
   });
 
+  // ---- Indsæt fra Mobilplan: læser teksten fra "Kopiér side" og udfylder Ny sag ----
+  function laesMobilplan(raw){
+    let txt=String(raw||"").replace(/\r/g,"");
+    const sk=txt.indexOf("\n----------\n"); if(sk>=0 && /^Side:/.test(txt)) txt=txt.slice(sk+12);
+    const linjer=txt.split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(l=>l && !/^(Side|Kopieret):/i.test(l) && !/https?:\/\//i.test(l));
+    const etiket=/^(sag(s)?(nr|nummer|\.? ?nr\.?)?|adresse|arbejdssted|leveringsadresse|opstillingsadresse|lokation|overskrift|titel|emne|opgave|beskrivelse|arbejdsbeskrivelse|opgavebeskrivelse|bemærkning(er)?|kunde|boligforening|afdeling|kontakt(person)?|telefon|tlf\.?|mobil|e-?mail|status|ansvarlig|startdato|slutdato|dato|oprettet|postnr\.?|by)\b\s*[:#.\-]?\s*/i;
+    function felt(navne){
+      const re=new RegExp("^("+navne+")\\b\\s*[:#.\\-]?\\s*(.*)$","i");
+      for(let i=0;i<linjer.length;i++){ const m=linjer[i].match(re); if(!m) continue;
+        if(m[m.length-1]) return {v:m[m.length-1], i};
+        const n=linjer[i+1]; if(n && !etiket.test(n)) return {v:n, i:i+1}; }
+      return null;
+    }
+    const r={};
+    // Sagsnummer: helst med etiket, ellers første tal på 5-6 cifre
+    const fs=felt("sags?nummer|sagsnr\\.?|sag nr\\.?|sag");
+    const mNr=(fs && fs.v.match(/\b\d{5,7}\b/)) || txt.match(/sag[^\d\n]{0,12}(\d{5,7})/i) || txt.match(/(?:^|[^\d+])(\d{5,6})(?!\d)/);
+    if(mNr) r.nr=mNr[1]||mNr[0];
+    // Adresse
+    const fa=felt("adresse|arbejdssted|leveringsadresse|opstillingsadresse|lokation");
+    let adr=fa? fa.v : "";
+    if(fa && !/\d{4}/.test(adr)){ const n=linjer[fa.i+1]; if(n && /^\d{4} \D/.test(n)) adr+=", "+n; }
+    if(!adr){ const m=txt.match(/[A-ZÆØÅ][A-Za-zÆØÅæøåéü.\- ]{2,40}? \d{1,4} ?[A-Za-z]?\b(?:,? ?(?:st|kl|\d{1,2})\.? ?(?:th|tv|mf|\d{1,3})?\.?)?(?:,? ?\d{4} [A-ZÆØÅ][a-zæøå]+(?: [A-ZÆØÅ]{1,2}\b)?)?/); if(m) adr=m[0]; }
+    if(adr) r.adresse=adr.replace(/\s*,\s*/g,", ").trim();
+    const fo=felt("overskrift|titel|emne|opgave"); if(fo) r.overskrift=fo.v;
+    // Beskrivelse: linjerne efter etiketten, til næste etiket
+    const fb=felt("arbejdsbeskrivelse|opgavebeskrivelse|beskrivelse|bemærkninger|bemærkning");
+    if(fb){ const ud=[fb.v]; for(let i=fb.i+1;i<linjer.length && ud.length<12;i++){ if(etiket.test(linjer[i])) break; ud.push(linjer[i]); } r.besk=ud.join("\n"); }
+    // Boligforening: kun initialer, du allerede bruger, og som står i teksten
+    const kendte=alleBf().filter(b=>b.length>=2 && new RegExp("(^|[^A-ZÆØÅa-zæøå])"+b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^A-ZÆØÅa-zæøå])").test(txt));
+    if(kendte.length===1) r.bf=kendte[0];
+    return r;
+  }
+  function udfyldFraMobilplan(){
+    const tekst=$("mpTekst").value; const box=$("mpRes");
+    if(!tekst.trim()){ toast("Sæt teksten fra Mobilplan ind først"); return; }
+    const r=laesMobilplan(tekst);
+    if(retSag) slutRetSag();
+    const navne={nr:"Sagsnummer",adresse:"Adresse",overskrift:"Overskrift",besk:"Beskrivelse",bf:"Boligforening"};
+    const fundet=[], mangler=[];
+    if(r.nr){ $("sagNr").value=r.nr; fundet.push("Sagsnummer: "+r.nr); } else mangler.push("sagsnummer");
+    if(r.adresse){ $("sagAdr").value=r.adresse; fundet.push("Adresse: "+r.adresse); } else mangler.push("adresse");
+    if(r.overskrift){ $("sagOverskrift").value=r.overskrift; fundet.push("Overskrift: "+r.overskrift); }
+    if(r.besk){ $("sagBesk").value=r.besk; fundet.push("Beskrivelse udfyldt"); }
+    if(r.bf){ $("sagBf").value=r.bf; fundet.push("Boligforening: "+r.bf); }
+    visBfForslag(); visSagKnap(); skjulSagFindes();
+    box.textContent=(fundet.length? "Fundet:\n"+fundet.join("\n") : "Jeg kunne ikke finde noget i teksten.")+(mangler.length? "\n\nMangler: "+mangler.join(" og ")+" – skriv det selv herunder." : "\n\nTjek felterne og tryk Tilføj sag.");
+    box.classList.remove("hidden");
+    const findes=r.nr && sager().filter(s=>s.nr===r.nr).sort((a,b)=>(a.arkiveret?1:0)-(b.arkiveret?1:0))[0];
+    if(findes) visSagFindes(findes);
+    (r.nr? $("sagAdr") : $("sagNr")).focus({preventScroll:true});
+  }
+  // Kommer fra knappen "Send til JCF Timer" i Mobilplan: #mp=<sidens tekst>
+  async function importerFraMobilplan(tekst){
+    const r=laesMobilplan(tekst);
+    const findes=r.nr && sager().filter(s=>String(s.nr||"").replace(/\s+/g,"")===r.nr).sort((a,b)=>(a.arkiveret?1:0)-(b.arkiveret?1:0))[0];
+    if(findes && !findes.arkiveret){
+      if(!bfMatch(findes)){ bfFilter=""; try{ localStorage.setItem("tm_bf",""); }catch(e){} }
+      pendingSel=findes.id; if(location.hash!=="#idag") history.replaceState(null,"",location.pathname+"#idag");
+      showView(); renderAll(); toast("Sag "+findes.nr+" findes allerede – den er valgt"); return;
+    }
+    if(findes || !r.nr || !r.adresse){
+      // Mangler noget (eller sagen er afsluttet) → vis det udfyldte, så du selv kan tjekke
+      history.replaceState(null,"",location.pathname+"#sager"); showView();
+      aabnSek("sagForm",true); $("mpImport").open=true; $("mpTekst").value=tekst; udfyldFraMobilplan();
+      setTimeout(()=>$("sagForm").scrollIntoView({block:"start"}),80); return;
+    }
+    const id=newId("sag");
+    const ok=await save(id,{kind:"sag", nr:r.nr, overskrift:r.overskrift||"", adresse:r.adresse, besk:r.besk||"", bf:r.bf||"", aftale:null, arkiveret:false, oprettet:Date.now(), fraMobilplan:true},"Sag "+r.nr+" oprettet fra Mobilplan");
+    if(ok){ if(!bfMatch(items.get(id))){ bfFilter=""; try{ localStorage.setItem("tm_bf",""); }catch(e){} }
+      pendingSel=id; history.replaceState(null,"",location.pathname+"#idag"); showView(); renderAll(); }
+  }
+  function tjekMpHash(){
+    const h=location.hash||""; if(!h.startsWith("#mp=")) return;
+    let tekst=""; try{ tekst=decodeURIComponent(h.slice(4)); }catch(e){ tekst=""; }
+    history.replaceState(null,"",location.pathname+"#idag");
+    if(tekst.trim()) setTimeout(()=>importerFraMobilplan(tekst),0);
+  }
+  window.addEventListener("hashchange", tjekMpHash);
+  $("mpUdfyld").addEventListener("click", udfyldFraMobilplan);
+  $("mpTekst").addEventListener("paste", ()=>setTimeout(udfyldFraMobilplan,50));
+  $("mpPaste").addEventListener("click", async ()=>{
+    try{ const t=await navigator.clipboard.readText(); if(!t||!t.trim()){ toast("Udklipsholderen er tom"); return; } $("mpTekst").value=t; udfyldFraMobilplan(); }
+    catch(e){ toast("Tryk i feltet og vælg Indsæt"); $("mpTekst").focus(); }
+  });
+
   $("dato").addEventListener("change", ()=>{ renderSagValg(); renderDag(); });
   $("sagValg").addEventListener("change", ()=>{ visSagInfo(); visSagKort(); });
   $("sagKort").addEventListener("click", ()=>{ if(retPost) return; visSagKort(); if(!$("sagVaelger").children.length) return; $("sagVaelger").classList.toggle("hidden"); });
@@ -1477,7 +1593,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
 
   // ---------- start ----------
   $("dato").value=today(); $("hjemDato").value=today();
-  showView(); renderAll(); drawSync();
+  tjekMpHash(); showView(); renderAll(); drawSync();
   handleLoginReturn().then(startSync);
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost") && HA){ navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{}); }
