@@ -171,7 +171,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <path d="M256 60 A196 196 0 0 1 452 256" fill="none" stroke="#F2A65A" stroke-width="22" stroke-linecap="round"/>
       <text x="256" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="170" fill="#fff">JCF</text>
     </svg>
-    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.3.6</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
+    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.3.7</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
   </div>
   <button type="button" id="syncBar" class="hidden"></button>
   <div id="soegBoks"><input type="search" id="soeg" placeholder="Søg på alt – sager, adresser, materialer, noter …" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Søg"><button type="button" id="soegRyd" class="hidden" aria-label="Ryd søgning">×</button><div id="soegRes" class="hidden" role="listbox"></div></div>
@@ -399,7 +399,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     </div>
     <div class="card sek sek-del lukket" id="indstMp">
       <h2>Mobilplan-knap</h2>
-      <p class="muted" style="margin:0;font-size:13px">Én knap, du trykker på inde på en sag i Mobilplan. Den åbner JCF Timer og opretter sagen med sagsnummer, adresse og beskrivelse – findes sagen allerede, bliver den bare valgt.</p>
+      <p class="muted" style="margin:0;font-size:13px">Én knap, du trykker på inde på en sag i Mobilplan. Den åbner JCF Timer og opretter sagen med sagsnummer, adresse og beskrivelse – findes sagen allerede (også som afsluttet), sker der ingenting.</p>
       <div style="font-size:14px"><b>iPhone (Genveje):</b> Ny genvej "Send til JCF Timer" → handlingen <b>Kør JavaScript på webside</b> med koden herunder → handlingen <b>Åbn URL'er</b> → ⓘ → slå <b>Vis i delingsark</b> til. I Safari på sagen: Del → Send til JCF Timer.</div>
       <button type="button" class="btn accent" id="mpKopiGenvej">Kopiér kode til Genveje</button>
       <div style="font-size:14px"><b>PC (Chrome/Edge):</b> Lav et bogmærke, kald det "Send til JCF Timer", og indsæt koden som adresse. Klik på det, når du står på sagen.</div>
@@ -1477,13 +1477,12 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
   async function importerFraMobilplan(tekst){
     const r=laesMobilplan(tekst);
     const findes=r.nr && sager().filter(s=>String(s.nr||"").replace(/\s+/g,"")===r.nr).sort((a,b)=>(a.arkiveret?1:0)-(b.arkiveret?1:0))[0];
-    if(findes && !findes.arkiveret){
-      if(!bfMatch(findes)){ bfFilter=""; try{ localStorage.setItem("tm_bf",""); }catch(e){} }
-      pendingSel=findes.id; if(location.hash!=="#idag") history.replaceState(null,"",location.pathname+"#idag");
-      showView(); renderAll(); toast("Sag "+findes.nr+" findes allerede – den er valgt"); return;
+    if(findes){
+      // Findes sagen allerede (aktiv eller afsluttet), gøres der ingenting
+      showView(); toast("Sag "+findes.nr+" findes allerede"+(findes.arkiveret?" (afsluttet)":"")+" – intet oprettet"); return;
     }
-    if(findes || !r.nr || !r.adresse){
-      // Mangler noget (eller sagen er afsluttet) → vis det udfyldte, så du selv kan tjekke
+    if(!r.nr || !r.adresse){
+      // Mangler sagsnummer eller adresse → vis det udfyldte, så du selv kan tjekke
       history.replaceState(null,"",location.pathname+"#sager"); showView();
       aabnSek("sagForm",true); $("mpImport").open=true; $("mpTekst").value=tekst; udfyldFraMobilplan();
       setTimeout(()=>$("sagForm").scrollIntoView({block:"start"}),80); return;
