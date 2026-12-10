@@ -171,7 +171,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <path d="M256 60 A196 196 0 0 1 452 256" fill="none" stroke="#F2A65A" stroke-width="22" stroke-linecap="round"/>
       <text x="256" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="170" fill="#fff">JCF</text>
     </svg>
-    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.5.4</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
+    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.5.5</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
   </div>
   <button type="button" id="syncBar" class="hidden"></button>
   <div id="soegBoks"><input type="search" id="soeg" placeholder="Søg på alt – sager, adresser, materialer, noter …" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Søg"><button type="button" id="soegRyd" class="hidden" aria-label="Ryd søgning">×</button><div id="soegRes" class="hidden" role="listbox"></div></div>
@@ -188,11 +188,12 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     </div>
     <div class="card hidden" id="flereKort">
       <label class="f">Dato<input type="date" id="flereDato"></label>
-      <div class="muted" style="font-size:14px">Sæt flueben ved de sager, du har været på, og skriv timer og arbejdsbeskrivelse ud for hver. Tryk <b>Gem alle</b> til sidst.</div>
+      <div class="muted" style="font-size:14px">Sæt flueben ved de sager, du har været på, og skriv timer, arbejdsbeskrivelse og materialer ud for hver. Tryk <b>Gem alle</b> til sidst.</div>
       <div class="chips bfChips hidden" role="group" aria-label="Vis kun boligforening"></div>
       <input type="search" id="flereSoeg" placeholder="Søg sag – nummer, adresse, forening …" autocomplete="off">
       <div id="flereValg" class="list" style="border:1px solid var(--line);border-radius:12px;padding:2px 10px;max-height:300px;overflow:auto;background:#fff;gap:0"></div>
       <div id="flereAllerede" class="hidden" style="background:#F2F4F1;border:1px solid #D9DED6;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px"></div>
+      <datalist id="flereVareListe"></datalist>
       <div id="flereRaekker" style="display:flex;flex-direction:column;gap:10px"></div>
       <div class="sum" style="align-items:center"><div><h2>I alt for dagen</h2><div class="muted" id="flereRest"></div></div><span class="big" id="flereSum" style="font-size:28px;white-space:nowrap;flex:0 0 auto">0 t</span></div>
       <div class="row"><button type="button" class="btn" id="flereRyd" style="flex:0 0 auto">Ryd</button><button type="button" class="btn primary" id="flereGem">Gem alle</button></div>
@@ -1378,21 +1379,35 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
   }
   function renderFlereRaekker(){
     const box=$("flereRaekker"); if(!box) return;
+    { const navne=new Set(faste().map(f=>f.navn)); for(const p of all("post")) if(p.type==="materiale"&&p.vare) navne.add(p.vare);
+      $("flereVareListe").replaceChildren(...[...navne].sort((a,b)=>a.localeCompare(b,"da")).map(n=>el("option",{value:n}))); }
     flere.valgt=flere.valgt.filter(id=>sagById(id));
     if(!flere.valgt.length){ box.replaceChildren(); visFlereSum(); return; }
     box.replaceChildren(...flere.valgt.map((id,i)=>{
       const s=sagById(id); const d=flere.data[id]=flere.data[id]||{t:"",tekst:""};
-      const tInp=el("input",{type:"text",inputmode:"decimal",value:d.t,placeholder:"0",autocomplete:"off","aria-label":"Timer på sag "+s.nr,style:"width:90px;flex:0 0 auto;text-align:center;font-size:22px;font-weight:700"});
+      const tInp=el("input",{type:"text",inputmode:"decimal",value:d.t,placeholder:"0",autocomplete:"off","aria-label":"Timer på sag "+s.nr,style:"width:120px;flex:0 0 auto;text-align:center;font-size:22px;font-weight:700"});
       const txt=el("textarea",{rows:"2",placeholder:"Hvad lavede du? Fx monteret 4 vinduer","aria-label":"Arbejdsbeskrivelse sag "+s.nr,style:"min-height:60px"}); txt.value=d.tekst;
       tInp.addEventListener("input",()=>{ d.t=tInp.value; tInp.style.borderColor=""; gemFlereKladde(); visFlereSum(); });
       txt.addEventListener("input",()=>{ d.tekst=txt.value; gemFlereKladde(); });
-      const saet=v=>{ d.t=komma(Math.round(v*100)/100); tInp.value=d.t; tInp.style.borderColor=""; gemFlereKladde(); visFlereSum(); };
-      const restKnap=el("button",{type:"button",class:"btn small",title:"Sæt resten af en hel dag på denne sag"},"Resten");
-      restKnap.addEventListener("click",()=>{
-        const dato=$("flereDato").value||today(); const hel=helDagListe()[parseDato(dato).getDay()];
-        const allerede=all("post").filter(p=>p.dato===dato && p.type==="timer").reduce((a,p)=>a+Number(p.timer||0),0);
-        const andre=flere.valgt.filter(x=>x!==id).reduce((a,x)=>a+flereTimer(x),0);
-        const r=Math.round((hel-allerede-andre)*4)/4; if(r<=0){ toast("Der er ingen timer tilbage af dagen"); return; } saet(r); });
+      if(!Array.isArray(d.mat)) d.mat=[];
+      // Materialer på sagen: én linje pr. vare
+      const matBox=el("div",{style:"display:flex;flex-direction:column;gap:6px"});
+      const tegnMat=fokus=>{
+        matBox.replaceChildren(...d.mat.map((m,mi)=>{
+          const v=el("input",{type:"text",list:"flereVareListe",value:m.vare||"",placeholder:"Vare, fx Fugebagstop",autocomplete:"off","aria-label":"Vare",style:"width:100%"});
+          const a=el("input",{type:"text",inputmode:"decimal",value:m.antal==null?"1":m.antal,autocomplete:"off","aria-label":"Antal",style:"width:80px;flex:0 0 auto;text-align:center;padding:10px 6px"});
+          const e=el("select",{"aria-label":"Enhed",style:"width:84px;flex:0 0 auto;padding:10px 6px"}, ...["stk","m","m²","pk","l","kg"].map(x=>el("option",null,x))); e.value=m.enhed||"stk";
+          const x=el("button",{type:"button",class:"btn small","aria-label":"Fjern materiale",style:"flex:0 0 auto;width:40px;padding:0"},"✕");
+          v.addEventListener("input",()=>{ m.vare=v.value; const f=faste().find(f=>f.navn.toLowerCase()===v.value.trim().toLowerCase()); if(f){ m.enhed=f.enhed||"stk"; e.value=m.enhed; m.varenr=f.varenr||""; if(!a.value||a.value==="1"){ m.antal=komma(f.antal||1); a.value=m.antal; } } gemFlereKladde(); });
+          a.addEventListener("input",()=>{ m.antal=a.value; a.style.borderColor=""; gemFlereKladde(); });
+          e.addEventListener("change",()=>{ m.enhed=e.value; gemFlereKladde(); });
+          x.addEventListener("click",()=>{ d.mat.splice(mi,1); gemFlereKladde(); tegnMat(); });
+          if(fokus && mi===d.mat.length-1) setTimeout(()=>v.focus(),0);
+          return el("div",{style:"display:flex;flex-direction:column;gap:6px;padding-bottom:6px;border-bottom:1px solid #CADAF0"}, v, el("div",{style:"display:flex;gap:6px;align-items:center"}, el("span",{class:"muted",style:"font-size:13px"},"Antal"), a, e, el("span",{style:"flex:1"}), x)); }));
+      };
+      tegnMat();
+      const nyMat=el("button",{type:"button",class:"btn small",style:"align-self:flex-start"},"+ Materiale");
+      nyMat.addEventListener("click",()=>{ d.mat.push({vare:"",antal:"1",enhed:"stk"}); gemFlereKladde(); tegnMat(true); });
       const fjern=el("button",{type:"button",class:"btn small","aria-label":"Fjern sag "+s.nr},"✕");
       fjern.addEventListener("click",()=>{ flere.valgt=flere.valgt.filter(x=>x!==id); gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); });
       const info=sagDetaljer(s); info.classList.toggle("hidden", !flereAabneRk.has(id));
@@ -1402,25 +1417,37 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       return el("div",{class:"formboks t-timer",style:"display:flex;flex-direction:column;gap:8px","data-sag":id},
         el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:flex-start"}, fold, fjern),
         info, el("div",{"data-allerede":id,class:"hidden",style:"font-size:13px;font-weight:600;color:#17583F"}),
-        el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"}, tInp, el("span",{class:"muted"},"timer"),
-          ...[["½",0.5],["1",1],["2",2],["4",4]].map(([l,v])=>el("button",{type:"button",class:"btn small",onclick:()=>saet(v)},l)), restKnap),
-        txt);
+        el("div",{style:"display:flex;gap:8px;align-items:center"}, tInp, el("span",{class:"muted"},"timer")),
+        txt,
+        el("div",{class:"formboks t-materiale",style:"display:flex;flex-direction:column;gap:8px;padding:10px"}, el("div",{class:"bokstitel",style:"margin:0"},"Materialer"), matBox, nyMat));
     }));
     visFlereSum();
   }
   $("flereRyd").addEventListener("click",()=>{ if(flere.valgt.length && !confirm("Ryd alle valgte sager og det, du har skrevet?")) return; flere={valgt:[],data:{}}; gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); });
   $("flereGem").addEventListener("click", async ()=>{
     if(!flere.valgt.length){ toast("Vælg mindst én sag"); return; }
-    const mangler=flere.valgt.filter(id=>!flereTimer(id));
-    if(mangler.length){
+    const tal=x=>Number(String(x==null?"":x).replace(",","."));
+    const matLinjer=id=>((flere.data[id]||{}).mat||[]).filter(m=>(m.vare||"").trim());
+    const mangler=flere.valgt.filter(id=>!flereTimer(id) && !matLinjer(id).length);
+    const daarligMat=flere.valgt.filter(id=>matLinjer(id).some(m=>!(tal(m.antal)>0)));
+    if(mangler.length || daarligMat.length){
       mangler.forEach(id=>{ const r=document.querySelector('#flereRaekker [data-sag="'+id+'"] input'); if(r) r.style.borderColor="#D9534F"; });
-      const f=document.querySelector('#flereRaekker [data-sag="'+mangler[0]+'"]'); if(f) f.scrollIntoView({behavior:"smooth",block:"center"});
-      toast(mangler.length===1? "Én sag mangler timer – intet gemt" : mangler.length+" sager mangler timer – intet gemt"); return;
+      const forste=mangler[0]||daarligMat[0];
+      const f=document.querySelector('#flereRaekker [data-sag="'+forste+'"]'); if(f) f.scrollIntoView({behavior:"smooth",block:"center"});
+      toast(mangler.length? (mangler.length===1? "Én sag mangler timer – intet gemt" : mangler.length+" sager mangler timer – intet gemt") : "Et materiale mangler antal – intet gemt"); return;
     }
-    const dato=$("flereDato").value||today(); let n=0, nu=Date.now();
+    const dato=$("flereDato").value||today(); let n=0, k=0, nu=Date.now();
     for(const id of flere.valgt){
-      const ok=await save(newId("p"), {kind:"post", sagId:id, dato, type:"timer", oprettet:nu+(n), timer:flereTimer(id), tekst:(flere.data[id].tekst||"").trim()});
-      if(!ok){ toast("Kunne ikke gemme alt – de resterende står der stadig"); flere.valgt=flere.valgt.slice(n); gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); return; }
+      const poster=[];
+      if(flereTimer(id)) poster.push({kind:"post", sagId:id, dato, type:"timer", timer:flereTimer(id), tekst:(flere.data[id].tekst||"").trim()});
+      else if((flere.data[id].tekst||"").trim()) poster.push({kind:"post", sagId:id, dato, type:"note", tekst:flere.data[id].tekst.trim()});
+      for(const m of matLinjer(id)){ const f=faste().find(f=>f.navn.toLowerCase()===m.vare.trim().toLowerCase());
+        poster.push({kind:"post", sagId:id, dato, type:"materiale", vare:m.vare.trim(), antal:tal(m.antal), enhed:m.enhed||"stk", varenr:m.varenr||(f&&f.varenr)||""}); }
+      for(const pd of poster){
+        pd.oprettet=nu+(k++);
+        const ok=await save(newId("p"), pd);
+        if(!ok){ toast("Kunne ikke gemme alt – prøv igen"); flere.valgt=flere.valgt.slice(n); gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); return; }
+      }
       n++;
     }
     flere={valgt:[],data:{}}; gemFlereKladde(); renderFlereValg(); renderFlereRaekker();
