@@ -171,7 +171,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
       <path d="M256 60 A196 196 0 0 1 452 256" fill="none" stroke="#F2A65A" stroke-width="22" stroke-linecap="round"/>
       <text x="256" y="312" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="170" fill="#fff">JCF</text>
     </svg>
-    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.4.5</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
+    <div class="brandtxt"><span class="b1">JCF</span> <span class="b2">timeregistrering</span></div><span id="appVersion" style="margin-left:auto;font-size:12px;color:var(--muted)">v1.5.0</span><button type="button" id="tandhjul" aria-label="Indstillinger" style="flex:0 0 auto;width:44px;height:44px;border:none;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0">⚙️</button>
   </div>
   <button type="button" id="syncBar" class="hidden"></button>
   <div id="soegBoks"><input type="search" id="soeg" placeholder="Søg på alt – sager, adresser, materialer, noter …" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Søg"><button type="button" id="soegRyd" class="hidden" aria-label="Ryd søgning">×</button><div id="soegRes" class="hidden" role="listbox"></div></div>
@@ -182,7 +182,21 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
     <header class="top">
       <div><h1>Notér</h1><div class="muted" id="idagDatoTxt"></div></div>
     </header>
-    <div class="card">
+    <div class="seg" id="modeSeg" role="group" aria-label="Notér på én eller flere sager" style="grid-template-columns:1fr 1fr;margin-top:4px">
+      <button type="button" data-mode="en" aria-pressed="true">Én sag</button>
+      <button type="button" data-mode="flere" aria-pressed="false">Flere sager</button>
+    </div>
+    <div class="card hidden" id="flereKort">
+      <label class="f">Dato<input type="date" id="flereDato"></label>
+      <div class="muted" style="font-size:14px">Sæt flueben ved de sager, du har været på, og skriv timer og arbejdsbeskrivelse ud for hver. Tryk <b>Gem alle</b> til sidst.</div>
+      <div class="chips bfChips hidden" role="group" aria-label="Vis kun boligforening"></div>
+      <input type="search" id="flereSoeg" placeholder="Søg sag – nummer, adresse, forening …" autocomplete="off">
+      <div id="flereValg" class="list" style="border:1px solid var(--line);border-radius:12px;padding:2px 10px;max-height:300px;overflow:auto;background:#fff;gap:0"></div>
+      <div id="flereRaekker" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="sum" style="align-items:center"><div><h2>I alt</h2><div class="muted" id="flereRest"></div></div><span class="big" id="flereSum" style="font-size:28px">0 t</span></div>
+      <div class="row"><button type="button" class="btn" id="flereRyd" style="flex:0 0 auto">Ryd</button><button type="button" class="btn primary" id="flereGem">Gem alle</button></div>
+    </div>
+    <div class="card" id="enKort">
       <label class="f">Dato<input type="date" id="dato"></label>
       <div class="chips bfChips hidden" role="group" aria-label="Vis kun boligforening"></div>
       <div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;color:var(--muted)">Sag
@@ -1264,7 +1278,96 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
   function soeg(liste, q, felter){
     return liste.map(x=>({x,sc:soegScore(felter(x),q)})).filter(r=>r.sc>0).sort((a,b)=>b.sc-a.sc).map(r=>r.x);
   }
-  function renderAll(){ visImport(); renderBf(); renderAftaler(); renderSagValg(); renderDag(); renderUger(); renderVarer(); renderPakker(); renderFaste(); renderSager(); renderHjem(); if(typeof renderHelDag==="function") renderHelDag(); }
+  // ---- Flere sager på én gang: vælg sager, skriv timer + arbejdsbeskrivelse ud for hver ----
+  let mode="en"; try{ mode=localStorage.getItem("tm_mode")==="flere"? "flere":"en"; }catch(e){}
+  let flere={valgt:[], data:{}}; try{ const o=JSON.parse(localStorage.getItem("tm_flere")||"null"); if(o&&Array.isArray(o.valgt)) flere={valgt:o.valgt, data:o.data||{}}; }catch(e){}
+  const gemFlereKladde=()=>{ try{ localStorage.setItem("tm_flere", JSON.stringify(flere)); }catch(e){} };
+  function setMode(m){
+    mode=m; try{ localStorage.setItem("tm_mode",m); }catch(e){}
+    document.querySelectorAll("#modeSeg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.mode===m?"true":"false"));
+    $("enKort").classList.toggle("hidden", m!=="en"); $("flereKort").classList.toggle("hidden", m!=="flere");
+    if(m==="flere"){ $("flereDato").value=$("dato").value||today(); renderFlereValg(); renderFlereRaekker(); }
+  }
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+  $("flereDato").addEventListener("change",()=>{ $("dato").value=$("flereDato").value||today(); renderSagValg(); renderDag(); renderFlereValg(); visFlereSum(); });
+  $("flereSoeg").addEventListener("input", renderFlereValg);
+  function renderFlereValg(){
+    const box=$("flereValg"); if(!box) return;
+    const dato=$("flereDato").value||today();
+    const harAft=s=>s.aftale && s.aftale.dato===dato && !s.aftale.fuldfort;
+    const q=$("flereSoeg").value.trim();
+    let liste=activeSager().filter(s=>flere.valgt.includes(s.id) || bfMatch(s) || harAft(s));
+    if(q) liste=soeg(liste, q, s=>[s.nr, s.adresse, s.overskrift, s.bf, s.besk]);
+    // Dagens aftaler øverst, så de er hurtige at sætte flueben ved
+    liste=[...liste.filter(harAft), ...liste.filter(s=>!harAft(s))];
+    if(!liste.length){ box.replaceChildren(el("div",{class:"empty",style:"padding:10px 0"}, q? "Ingen sager passer på søgningen." : "Ingen aktive sager.")); return; }
+    box.replaceChildren(...liste.slice(0,80).map(s=>{
+      const cb=el("input",{type:"checkbox",style:"width:24px;height:24px;flex:0 0 auto;margin:0"}); cb.checked=flere.valgt.includes(s.id);
+      cb.addEventListener("change",()=>{
+        if(cb.checked){ if(!flere.valgt.includes(s.id)) flere.valgt.push(s.id); }
+        else { flere.valgt=flere.valgt.filter(x=>x!==s.id); }
+        gemFlereKladde(); renderFlereRaekker();
+      });
+      return el("label",{class:"item",style:"justify-content:flex-start;gap:12px;cursor:pointer;padding:10px 2px"}, cb, sagBlok(s, harAft(s)? tidTxt(s.aftale) : "", false));
+    }));
+  }
+  function flereTimer(id){ const d=flere.data[id]; const v=d? tekstTilTid(d.t) : null; return v && v>0 ? v : 0; }
+  function visFlereSum(){
+    const sum=flere.valgt.reduce((a,id)=>a+flereTimer(id),0);
+    $("flereSum").textContent=fmtNum(sum)+" t";
+    const d=$("flereDato").value||today(); const hel=helDagListe()[parseDato(d).getDay()];
+    const allerede=all("post").filter(p=>p.dato===d && p.type==="timer").reduce((a,p)=>a+Number(p.timer||0),0);
+    const rest=hel-allerede-sum;
+    $("flereRest").textContent = hel? (allerede? fmtNum(allerede)+" t er allerede noteret · ":"")+(Math.abs(rest)<0.01? "Hel dag – det passer ✓" : rest>0? fmtNum(rest)+" t tilbage af en hel dag ("+tidTilTekst(hel)+")" : fmtNum(-rest)+" t mere end en hel dag") : "";
+    $("flereGem").disabled=!flere.valgt.length;
+  }
+  function renderFlereRaekker(){
+    const box=$("flereRaekker"); if(!box) return;
+    flere.valgt=flere.valgt.filter(id=>sagById(id));
+    if(!flere.valgt.length){ box.replaceChildren(); visFlereSum(); return; }
+    box.replaceChildren(...flere.valgt.map((id,i)=>{
+      const s=sagById(id); const d=flere.data[id]=flere.data[id]||{t:"",tekst:""};
+      const tInp=el("input",{type:"text",inputmode:"decimal",value:d.t,placeholder:"0",autocomplete:"off","aria-label":"Timer på sag "+s.nr,style:"width:90px;flex:0 0 auto;text-align:center;font-size:22px;font-weight:700"});
+      const txt=el("textarea",{rows:"2",placeholder:"Hvad lavede du? Fx monteret 4 vinduer","aria-label":"Arbejdsbeskrivelse sag "+s.nr,style:"min-height:60px"}); txt.value=d.tekst;
+      tInp.addEventListener("input",()=>{ d.t=tInp.value; tInp.style.borderColor=""; gemFlereKladde(); visFlereSum(); });
+      txt.addEventListener("input",()=>{ d.tekst=txt.value; gemFlereKladde(); });
+      const saet=v=>{ d.t=komma(Math.round(v*100)/100); tInp.value=d.t; tInp.style.borderColor=""; gemFlereKladde(); visFlereSum(); };
+      const restKnap=el("button",{type:"button",class:"btn small",title:"Sæt resten af en hel dag på denne sag"},"Resten");
+      restKnap.addEventListener("click",()=>{
+        const dato=$("flereDato").value||today(); const hel=helDagListe()[parseDato(dato).getDay()];
+        const allerede=all("post").filter(p=>p.dato===dato && p.type==="timer").reduce((a,p)=>a+Number(p.timer||0),0);
+        const andre=flere.valgt.filter(x=>x!==id).reduce((a,x)=>a+flereTimer(x),0);
+        const r=Math.round((hel-allerede-andre)*4)/4; if(r<=0){ toast("Der er ingen timer tilbage af dagen"); return; } saet(r); });
+      const fjern=el("button",{type:"button",class:"btn small","aria-label":"Fjern sag "+s.nr},"✕");
+      fjern.addEventListener("click",()=>{ flere.valgt=flere.valgt.filter(x=>x!==id); gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); });
+      return el("div",{class:"formboks t-timer",style:"display:flex;flex-direction:column;gap:8px","data-sag":id},
+        el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:flex-start"}, sagBlok(s,"",false), fjern),
+        el("div",{style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap"}, tInp, el("span",{class:"muted"},"timer"),
+          ...[["½",0.5],["1",1],["2",2],["4",4]].map(([l,v])=>el("button",{type:"button",class:"btn small",onclick:()=>saet(v)},l)), restKnap),
+        txt);
+    }));
+    visFlereSum();
+  }
+  $("flereRyd").addEventListener("click",()=>{ if(flere.valgt.length && !confirm("Ryd alle valgte sager og det, du har skrevet?")) return; flere={valgt:[],data:{}}; gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); });
+  $("flereGem").addEventListener("click", async ()=>{
+    if(!flere.valgt.length){ toast("Vælg mindst én sag"); return; }
+    const mangler=flere.valgt.filter(id=>!flereTimer(id));
+    if(mangler.length){
+      mangler.forEach(id=>{ const r=document.querySelector('#flereRaekker [data-sag="'+id+'"] input'); if(r) r.style.borderColor="#D9534F"; });
+      const f=document.querySelector('#flereRaekker [data-sag="'+mangler[0]+'"]'); if(f) f.scrollIntoView({behavior:"smooth",block:"center"});
+      toast(mangler.length===1? "Én sag mangler timer – intet gemt" : mangler.length+" sager mangler timer – intet gemt"); return;
+    }
+    const dato=$("flereDato").value||today(); let n=0, nu=Date.now();
+    for(const id of flere.valgt){
+      const ok=await save(newId("p"), {kind:"post", sagId:id, dato, type:"timer", oprettet:nu+(n), timer:flereTimer(id), tekst:(flere.data[id].tekst||"").trim()});
+      if(!ok){ toast("Kunne ikke gemme alt – de resterende står der stadig"); flere.valgt=flere.valgt.slice(n); gemFlereKladde(); renderFlereValg(); renderFlereRaekker(); return; }
+      n++;
+    }
+    flere={valgt:[],data:{}}; gemFlereKladde(); renderFlereValg(); renderFlereRaekker();
+    toast("Gemt på "+n+(n===1?" sag":" sager")); $("dagListe").closest(".card").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+
+  function renderAll(){ if(mode==="flere" && !$("flereKort").contains(document.activeElement)){ renderFlereValg(); renderFlereRaekker(); } visImport(); renderBf(); renderAftaler(); renderSagValg(); renderDag(); renderUger(); renderVarer(); renderPakker(); renderFaste(); renderSager(); renderHjem(); if(typeof renderHelDag==="function") renderHelDag(); }
 
   // ---------- events ----------
   function setType(t){
@@ -1699,7 +1802,7 @@ pre.copy{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:10
 
   // ---------- start ----------
   $("dato").value=today(); $("hjemDato").value=today();
-  tjekMpHash(); showView(); renderAll(); drawSync();
+  tjekMpHash(); showView(); setMode(mode); renderAll(); drawSync();
   if(!HA) samlBf();
   if(!/^#mpj?=/.test(location.hash||"")){ let p=null; try{ p=localStorage.getItem("tm_mp_pending"); }catch(e){} if(p) setTimeout(()=>importerFraMobilplan(p),0); }
   handleLoginReturn().then(startSync);
