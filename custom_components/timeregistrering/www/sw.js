@@ -1,6 +1,6 @@
 // Gemmer appen på enheden, så den virker uden internet.
-const CACHE = 'timer-v86';
-const FILES = ['./index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'timer-v87';
+const FILES = ['./index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './barlow-600.woff2', './barlow-700.woff2'];
 const SCOPE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', e => {

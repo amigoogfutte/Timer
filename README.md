@@ -1,6 +1,6 @@
 # Timer og materialer
 
-Lille app til at notere timer, materialer og noter på sager i løbet af dagen, så de er lige til at taste ind i firmaets system bagefter. Appen har **ingen forbindelse til andre systemer** – du opretter selv sagerne med sagsnummer og adresse.
+Lille app til at notere timer og materialer på sager i løbet af dagen, så de er lige til at taste ind i firmaets system bagefter. Appen har **ingen forbindelse til andre systemer** – du opretter selv sagerne med sagsnummer og adresse.
 
 Dataene gemmes på telefonen (virker uden dækning) og synkroniseres med Home Assistant, så du kan se det samme på telefon og computer. Hver Home Assistant-bruger har sine egne data.
 
